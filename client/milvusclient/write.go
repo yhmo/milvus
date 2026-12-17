@@ -83,6 +83,10 @@ func (c *Client) Insert(ctx context.Context, option InsertOption, callOptions ..
 		}
 		req.DbName = db
 
+		if req.GetNumRows() == 0 {
+			return collection.UpdateTimestamp, nil
+		}
+
 		return collection.UpdateTimestamp, c.callService(func(milvusService milvuspb.MilvusServiceClient) error {
 			resp, err := milvusService.Insert(ctx, req, callOptions...)
 
@@ -168,6 +172,11 @@ func (c *Client) Upsert(ctx context.Context, option UpsertOption, callOptions ..
 			return collection.UpdateTimestamp, merr.WrapErrCollectionSchemaMisMatch(err)
 		}
 		req.DbName = db
+
+		if req.GetNumRows() == 0 {
+			return collection.UpdateTimestamp, nil
+		}
+
 		return collection.UpdateTimestamp, c.callService(func(milvusService milvuspb.MilvusServiceClient) error {
 			resp, err := milvusService.Upsert(ctx, req, callOptions...)
 			if err = merr.CheckRPCCall(resp, err); err != nil {

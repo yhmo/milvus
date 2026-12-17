@@ -63,6 +63,18 @@ func (s *WriteSuite) TestInsert() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	s.Run("empty_data_short_circuits", func() {
+		collName := fmt.Sprintf("coll_%s", s.randString(6))
+		s.setupCache(collName, s.schema)
+
+		result, err := s.client.Insert(ctx, NewColumnBasedInsertOption(collName))
+		s.NoError(err)
+		s.EqualValues(0, result.InsertCount)
+		s.Nil(result.IDs)
+
+		s.mock.AssertNotCalled(s.T(), "Insert", mock.Anything, mock.Anything)
+	})
+
 	s.Run("success", func() {
 		collName := fmt.Sprintf("coll_%s", s.randString(6))
 		partName := fmt.Sprintf("part_%s", s.randString(6))
@@ -507,6 +519,18 @@ func (s *WriteSuite) TestWriteRejectsMixedRowAndColumnOptionsWithoutRetry() {
 func (s *WriteSuite) TestUpsert() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
+	s.Run("empty_data_short_circuits", func() {
+		collName := fmt.Sprintf("coll_%s", s.randString(6))
+		s.setupCache(collName, s.schema)
+
+		result, err := s.client.Upsert(ctx, NewColumnBasedInsertOption(collName))
+		s.NoError(err)
+		s.EqualValues(0, result.UpsertCount)
+		s.Nil(result.IDs)
+
+		s.mock.AssertNotCalled(s.T(), "Upsert", mock.Anything, mock.Anything)
+	})
 
 	s.Run("success", func() {
 		collName := fmt.Sprintf("coll_%s", s.randString(6))

@@ -990,3 +990,42 @@ func TestAnnRequestWithIDs(t *testing.T) {
 		assert.Equal(t, "16", params["nprobe"])
 	})
 }
+
+func TestQueryOptionFilterAndIDsMutuallyExclusive(t *testing.T) {
+	ids := column.NewColumnInt64("pk", []int64{1, 2, 3})
+
+	t.Run("filter_then_ids", func(t *testing.T) {
+		opt := NewQueryOption("coll").WithFilter("pk > 0").WithIDs(ids)
+		_, err := opt.Request()
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "filter and ids")
+	})
+
+	t.Run("ids_then_filter", func(t *testing.T) {
+		opt := NewQueryOption("coll").WithIDs(ids).WithFilter("pk > 0")
+		_, err := opt.Request()
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "filter and ids")
+	})
+
+	t.Run("ids_only", func(t *testing.T) {
+		opt := NewQueryOption("coll").WithIDs(ids)
+		req, err := opt.Request()
+		assert.NoError(t, err)
+		assert.Equal(t, "pk in [1,2,3]", req.GetExpr())
+	})
+
+	t.Run("filter_only", func(t *testing.T) {
+		opt := NewQueryOption("coll").WithFilter("pk > 0")
+		req, err := opt.Request()
+		assert.NoError(t, err)
+		assert.Equal(t, "pk > 0", req.GetExpr())
+	})
+
+	t.Run("empty_filter_with_ids_is_allowed", func(t *testing.T) {
+		opt := NewQueryOption("coll").WithFilter("").WithIDs(ids)
+		req, err := opt.Request()
+		assert.NoError(t, err)
+		assert.Equal(t, "pk in [1,2,3]", req.GetExpr())
+	})
+}

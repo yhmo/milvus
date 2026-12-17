@@ -81,11 +81,18 @@ func (s *SessionSuite) TestSearch() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	s.Run("empty cluster id is rejected", func() {
+		session, err := s.client.Session("")
+		s.Require().Error(err)
+		s.Nil(session)
+	})
+
 	s.Run("injects cluster id without mutating caller option", func() {
 		collectionName := fmt.Sprintf("coll_%s", s.randString(6))
 		s.setupCache(collectionName, s.schema)
 
-		session := s.client.Session("cluster-a")
+		session, err := s.client.Session("cluster-a")
+		s.Require().NoError(err)
 
 		opt := NewSearchOption(collectionName, 5, []entity.Vector{s.randVector()})
 
@@ -121,7 +128,8 @@ func (s *SessionSuite) TestQueryAndGet() {
 		collectionName := fmt.Sprintf("coll_%s", s.randString(6))
 		s.setupCache(collectionName, s.schema)
 
-		session := s.client.Session("cluster-b")
+		session, err := s.client.Session("cluster-b")
+		s.Require().NoError(err)
 
 		var got *milvuspb.QueryRequest
 		s.mock.EXPECT().Query(mock.Anything, mock.Anything).RunAndReturn(func(ctx context.Context, qr *milvuspb.QueryRequest) (*milvuspb.QueryResults, error) {
@@ -144,7 +152,8 @@ func (s *SessionSuite) TestQueryAndGet() {
 		collectionName := fmt.Sprintf("coll_%s", s.randString(6))
 		s.setupCache(collectionName, s.schema)
 
-		session := s.client.Session("cluster-c")
+		session, err := s.client.Session("cluster-c")
+		s.Require().NoError(err)
 
 		var got *milvuspb.QueryRequest
 		s.mock.EXPECT().Query(mock.Anything, mock.Anything).RunAndReturn(func(ctx context.Context, qr *milvuspb.QueryRequest) (*milvuspb.QueryResults, error) {
@@ -156,7 +165,7 @@ func (s *SessionSuite) TestQueryAndGet() {
 			}, nil
 		}).Once()
 
-		_, err := session.Get(ctx, NewQueryOption(collectionName).WithFilter("ID in [1]"))
+		_, err = session.Get(ctx, NewQueryOption(collectionName).WithFilter("ID in [1]"))
 		s.Require().NoError(err)
 		s.Require().NotNil(got)
 		s.Equal("cluster-c", entity.KvPairsMap(got.GetQueryParams())[ClusterIDKey])
@@ -171,7 +180,8 @@ func (s *SessionSuite) TestHybridSearch() {
 		collectionName := fmt.Sprintf("coll_%s", s.randString(6))
 		s.setupCache(collectionName, s.schema)
 
-		session := s.client.Session("cluster-d")
+		session, err := s.client.Session("cluster-d")
+		s.Require().NoError(err)
 
 		var got *milvuspb.HybridSearchRequest
 		s.mock.EXPECT().HybridSearch(mock.Anything, mock.Anything).RunAndReturn(func(ctx context.Context, hsr *milvuspb.HybridSearchRequest) (*milvuspb.SearchResults, error) {
@@ -179,7 +189,7 @@ func (s *SessionSuite) TestHybridSearch() {
 			return s.searchResultsResponse(5, "", 0), nil
 		}).Once()
 
-		_, err := session.HybridSearch(ctx, NewHybridSearchOption(collectionName, 5,
+		_, err = session.HybridSearch(ctx, NewHybridSearchOption(collectionName, 5,
 			NewAnnRequest("Vector", 5, s.randVector())))
 		s.Require().NoError(err)
 		s.Require().NotNil(got)
@@ -195,7 +205,8 @@ func (s *SessionSuite) TestQueryIterator() {
 		collectionName := fmt.Sprintf("coll_%s", s.randString(6))
 		s.setupCache(collectionName, s.schema)
 
-		session := s.client.Session("cluster-e")
+		session, err := s.client.Session("cluster-e")
+		s.Require().NoError(err)
 
 		var pageCount int
 		var allPages []*milvuspb.QueryRequest
@@ -237,7 +248,8 @@ func (s *SessionSuite) TestSearchIterator() {
 		collectionName := fmt.Sprintf("coll_%s", s.randString(6))
 		s.setupDescribeCollection(collectionName, s.schema)
 
-		session := s.client.Session("cluster-f")
+		session, err := s.client.Session("cluster-f")
+		s.Require().NoError(err)
 
 		opt := NewSearchIteratorOption(collectionName, s.randVector()).
 			WithBatchSize(5).
@@ -279,10 +291,11 @@ func (s *SessionSuite) TestSessionClosed() {
 
 	s.Run("closed session rejects DQL calls", func() {
 		collectionName := fmt.Sprintf("coll_%s", s.randString(6))
-		session := s.client.Session("cluster-z")
+		session, err := s.client.Session("cluster-z")
+		s.Require().NoError(err)
 		session.Close()
 
-		_, err := session.Search(ctx, NewSearchOption(collectionName, 5, []entity.Vector{s.randVector()}))
+		_, err = session.Search(ctx, NewSearchOption(collectionName, 5, []entity.Vector{s.randVector()}))
 		s.ErrorIs(err, ErrSessionClosed)
 
 		_, err = session.HybridSearch(ctx, NewHybridSearchOption(collectionName, 5, NewAnnRequest("Vector", 5, s.randVector())))
@@ -302,9 +315,10 @@ func (s *SessionSuite) TestSessionClosed() {
 	})
 
 	s.Run("closing the parent makes the session unusable", func() {
-		session := s.client.Session("cluster-z")
+		session, err := s.client.Session("cluster-z")
+		s.Require().NoError(err)
 		s.client.Close(ctx)
-		_, err := session.Search(ctx, NewSearchOption("coll", 5, []entity.Vector{s.randVector()}))
+		_, err = session.Search(ctx, NewSearchOption("coll", 5, []entity.Vector{s.randVector()}))
 		s.Error(err)
 	})
 }
@@ -317,7 +331,8 @@ func (s *SessionSuite) TestSessionWithCachingOption() {
 		collectionName := fmt.Sprintf("coll_%s", s.randString(6))
 		s.setupCache(collectionName, s.schema)
 
-		session := s.client.Session("cluster-a")
+		session, err := s.client.Session("cluster-a")
+		s.Require().NoError(err)
 
 		// build a valid request once, then cache it in a custom option that
 		// returns the same pointer on every call

@@ -44,7 +44,10 @@ func ExampleClient_Session() {
 	// Pin DQL operations to a target cluster of a global-cluster deployment.
 	// Every search/query/hybrid-search/iterator request issued through the
 	// session carries the cluster id in its request params.
-	session := cli.Session("cluster-a")
+	session, err := cli.Session("cluster-a")
+	if err != nil {
+		log.Fatal("failed to create session: ", err.Error())
+	}
 
 	queryVector := []float32{0.3580376395471989, -0.6023495712049978, 0.18414012509913835}
 

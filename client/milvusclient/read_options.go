@@ -906,6 +906,8 @@ type queryOption struct {
 	consistencyLevel           entity.ConsistencyLevel
 	useDefaultConsistencyLevel bool
 	expr                       string
+	idsSet                     bool
+	filterSet                  bool
 	templateParams             map[string]any
 	timezone                   string
 	ignoreGrowing              bool
@@ -920,6 +922,9 @@ type queryOption struct {
 func (opt *queryOption) Request() (*milvuspb.QueryRequest, error) {
 	if opt.err != nil {
 		return nil, opt.err
+	}
+	if opt.filterSet && opt.idsSet {
+		return nil, errors.New("query filter and ids cannot be set together")
 	}
 	chains, err := buildFunctionChains(opt.functionChains, "query", false)
 	if err != nil {
@@ -971,6 +976,13 @@ func (opt *queryOption) Request() (*milvuspb.QueryRequest, error) {
 }
 
 func (opt *queryOption) WithFilter(expr string) *queryOption {
+	if opt.idsSet {
+		if expr != "" {
+			opt.err = errors.New("query filter and ids cannot be set together")
+		}
+		return opt
+	}
+	opt.filterSet = expr != ""
 	opt.expr = expr
 	return opt
 }
@@ -1113,6 +1125,11 @@ func (opt *queryOption) WithCalcDistance(params map[string]any) *queryOption {
 }
 
 func (opt *queryOption) WithIDs(ids column.Column) *queryOption {
+	if opt.filterSet {
+		opt.err = errors.New("query filter and ids cannot be set together")
+		return opt
+	}
+	opt.idsSet = true
 	opt.expr = pks2Expr(ids)
 	return opt
 }

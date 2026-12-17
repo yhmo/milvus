@@ -26,6 +26,7 @@ import (
 
 	"github.com/milvus-io/milvus-proto/go-api/v3/commonpb"
 	"github.com/milvus-io/milvus-proto/go-api/v3/milvuspb"
+	"github.com/milvus-io/milvus/client/v3/internal/merr"
 )
 
 // ClusterIDKey is the search/query/rank param key that pins a DQL request to a
@@ -57,8 +58,11 @@ type Session struct {
 // Session creates a lightweight DQL session pinned to clusterID. All DQL
 // operations (Search, HybridSearch, Query, Get, QueryIterator, SearchIterator)
 // issued through the returned session carry the cluster id on the wire.
-func (c *Client) Session(clusterID string) *Session {
-	return &Session{parent: c, clusterID: clusterID}
+func (c *Client) Session(clusterID string) (*Session, error) {
+	if clusterID == "" {
+		return nil, merr.WrapErrParameterInvalidMsg("session cluster id must not be empty")
+	}
+	return &Session{parent: c, clusterID: clusterID}, nil
 }
 
 // Close marks the session closed. Closed sessions reject new DQL calls with
